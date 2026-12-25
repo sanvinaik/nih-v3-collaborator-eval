@@ -1,0 +1,170 @@
+{
+  "dataset_complete": true,
+  "incomplete_queries": [],
+  "total_search_appearances": 5476,
+  "unique_multi_pi_project_year_records": 1521,
+  "unique_core_projects": 590,
+  "multi_year_core_project_groups": 396,
+  "project_core_num_audit": {
+    "fallback_used": 0,
+    "fallback_mismatch_vs_api": 0,
+    "unresolvable_core_num": 0
+  },
+  "unique_investigators_fetched": 1185,
+  "pi_retrieval_status_counts": {
+    "complete": 1185
+  },
+  "pi_record_status_counts": {
+    "all_valid": 1185
+  },
+  "exclusions_by_reason": {},
+  "projects_saved_with_complete_valid_history": 590,
+  "projects_anchor_has_prior": 487,
+  "projects_all_pis_have_prior": 409,
+  "search_status_by_query": {
+    "virtual reality | rehabilitation": {
+      "api_total": 285,
+      "fetched": 285,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "machine learning | oncology | clinical": {
+      "api_total": 1197,
+      "fetched": 1197,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "robotics | surgery | sensor": {
+      "api_total": 100,
+      "fetched": 100,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "wearable | neurology | signal processing": {
+      "api_total": 14,
+      "fetched": 14,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "bioengineering | drug delivery | imaging": {
+      "api_total": 434,
+      "fetched": 434,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "artificial intelligence | radiology | workflow": {
+      "api_total": 6,
+      "fetched": 6,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "telemedicine | mental health | mobile": {
+      "api_total": 72,
+      "fetched": 72,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "deep learning | pathology | biomarker": {
+      "api_total": 627,
+      "fetched": 627,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "natural language processing | electronic health record": {
+      "api_total": 1341,
+      "fetched": 1341,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "brain computer interface | decoding": {
+      "api_total": 56,
+      "fetched": 56,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "genomics | single cell | machine learning": {
+      "api_total": 1140,
+      "fetched": 1140,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "biomechanics | exoskeleton | stroke": {
+      "api_total": 39,
+      "fetched": 39,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "ultrasound | image reconstruction | neural network": {
+      "api_total": 40,
+      "fetched": 40,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "cardiology | wearable | arrhythmia": {
+      "api_total": 7,
+      "fetched": 7,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "ophthalmology | optical coherence tomography | deep learning": {
+      "api_total": 40,
+      "fetched": 40,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "federated learning | healthcare | privacy": {
+      "api_total": 37,
+      "fetched": 37,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "surgical simulation | haptics | training": {
+      "api_total": 19,
+      "fetched": 19,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    },
+    "digital twin | precision medicine | modeling": {
+      "api_total": 22,
+      "fetched": 22,
+      "meta_total_present": true,
+      "meta_total_stable": true,
+      "complete": true,
+      "error": null
+    }
+  }
+}

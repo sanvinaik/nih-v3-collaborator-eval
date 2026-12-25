@@ -1,0 +1,12 @@
+﻿.env
+.env.*
+.venv/
+__pycache__/
+*.pyc
+bench/data/raw_teams.jsonl
+bench/data/users.jsonl
+bench/data/embeddings.npz
+bench/data/clean_150_*.jsonl
+bench/data/clean_150_embeddings.npz
+
+bench/data/nih_v3_pi_history.jsonl
