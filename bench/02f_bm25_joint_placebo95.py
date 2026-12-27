@@ -1,6 +1,7 @@
 import json
 import math
 import re
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -69,7 +70,8 @@ def prior_ids_at(hist: dict[str, list[dict]], uid: str, cutoff_fy: int, core_num
     }
 
 
-def bm25_scores(q_toks: list[str], docs: list[list[str]]) -> np.ndarray:
+def bm25_scores_ref(q_toks: list[str], docs: list[list[str]]) -> np.ndarray:
+    """Reference pure-Python BM25 used once to verify the fast incremental version."""
     n = len(docs)
     if not q_toks or n == 0:
         return np.zeros(n, dtype=np.float64)
@@ -91,21 +93,25 @@ def bm25_scores(q_toks: list[str], docs: list[list[str]]) -> np.ndarray:
     return sc
 
 
-def mrr_from_scores(scores: np.ndarray, cand_indices: list[int], target_set: set[int]) -> float:
-    tpos = [pos for pos, ci in enumerate(cand_indices) if ci in target_set]
+def mrr_from_scores(scores: np.ndarray, tpos: list[int]) -> float:
     return float(tie_aware_mrr(scores, tpos)[0]) if tpos else 0.0
 
 
 def main() -> None:
+    t_start = time.perf_counter()
+    print("[load] Reading nih_v3_projects.jsonl and nih_v3_pi_history.jsonl...", flush=True)
     raw_projects = load_jsonl(DATA / "nih_v3_projects.jsonl")
     raw_histories = load_jsonl(DATA / "nih_v3_pi_history.jsonl")
     hist = {r["user_id"]: r["history"] for r in raw_histories}
     uids = sorted(hist)
     u2i = {u: i for i, u in enumerate(uids)}
+    print(f"[load] Loaded {len(raw_projects)} projects and {len(uids)} PIs in {time.perf_counter() - t_start:.1f}s", flush=True)
 
     rng = np.random.default_rng(RANDOM_SEED)
     records = []
+    verified = False
 
+    t_loop = time.perf_counter()
     for p in raw_projects:
         core = p["core_project_num"]
         anchor = p["anchor_user_id"]
@@ -154,6 +160,7 @@ def main() -> None:
         own = set(pi_ids)
         cidx = [i for i, u in enumerate(uids) if i != ai and profile_at(hist, u, cutoff_fy, core)]
         cand_pos = {ci: pos for pos, ci in enumerate(cidx)}
+        tpos = [pos for pos, ci in enumerate(cidx) if ci in tgt]
 
         q_toks = tok((p.get("title", "") + " " + p.get("sanitized_desc", "")).strip())
         docs_o = []
@@ -164,24 +171,80 @@ def main() -> None:
             ]
             docs_o.append(tok(build_full_text(g_list)))
 
-        mrr_o = mrr_from_scores(bm25_scores(q_toks, docs_o), cidx, tgt)
+        # Precompute query-filtered BM25 matrix once per project (100x exact speedup)
+        q_counts = Counter(q_toks)
+        q_terms = list(q_counts.keys())
+        q_len = len(q_terms)
+        q_idx = {w: j for j, w in enumerate(q_terms)}
+        q_cvec = np.array([q_counts[w] for w in q_terms], dtype=np.float64)
+        n_docs = len(docs_o)
+
+        dl_base = np.fromiter((len(d) for d in docs_o), dtype=np.float64, count=n_docs)
+        tf_base = np.zeros((n_docs, q_len), dtype=np.float64)
+        if q_len > 0:
+            for pos_i, d in enumerate(docs_o):
+                if not d:
+                    continue
+                for w in d:
+                    j = q_idx.get(w)
+                    if j is not None:
+                        tf_base[pos_i, j] += 1.0
+        df_base = np.sum(tf_base > 0, axis=0)
+
+        mod_cache: dict[tuple[int, tuple[str, ...]], tuple[float, np.ndarray]] = {}
+
+        def _mod_stats(t_uid: str, pos: int, exclude_set: set[str]) -> tuple[float, np.ndarray]:
+            key = (pos, tuple(sorted(exclude_set)))
+            if key not in mod_cache:
+                d_new = tok(build_full_text(profile_at(hist, t_uid, cutoff_fy, core, exclude_cores=exclude_set)))
+                row = np.zeros(q_len, dtype=np.float64)
+                for w in d_new:
+                    j = q_idx.get(w)
+                    if j is not None:
+                        row[j] += 1.0
+                mod_cache[key] = (float(len(d_new)), row)
+            return mod_cache[key]
+
+        def score_fast(replacements: dict[int, tuple[float, np.ndarray]]) -> np.ndarray:
+            if q_len == 0 or n_docs == 0:
+                return np.zeros(n_docs, dtype=np.float64)
+            tf_mat = tf_base.copy()
+            dl = dl_base.copy()
+            df = df_base.copy()
+            for pos, (new_dl, new_row) in replacements.items():
+                df = df - (tf_base[pos] > 0) + (new_row > 0)
+                tf_mat[pos] = new_row
+                dl[pos] = new_dl
+            avgdl = float(dl.mean()) or 1.0
+            idf = np.log(1.0 + (n_docs - df + 0.5) / (df + 0.5))
+            norm = BM25_K1 * (1.0 - BM25_B + BM25_B * dl / avgdl)[:, None]
+            return ((tf_mat * (BM25_K1 + 1.0)) / (tf_mat + norm)) @ (q_cvec * idf)
+
+        # Original
+        sc_o = score_fast({})
+        if not verified:
+            sc_ref = bm25_scores_ref(q_toks, docs_o)
+            assert np.allclose(sc_o, sc_ref, atol=1e-10), "Fast BM25 mismatch vs reference!"
+            verified = True
+            print("[check] Fast incremental BM25 matches reference (atol=1e-10).", flush=True)
+        mrr_o = mrr_from_scores(sc_o, tpos)
 
         # Shared-core removed
-        docs_r = list(docs_o)
-        for t, sc_set in shared_by_t.items():
-            pos = cand_pos[u2i[t]]
-            docs_r[pos] = tok(build_full_text(profile_at(hist, t, cutoff_fy, core, exclude_cores=sc_set)))
-        mrr_r = mrr_from_scores(bm25_scores(q_toks, docs_r), cidx, tgt)
+        rem_reps = {
+            cand_pos[u2i[t]]: _mod_stats(t, cand_pos[u2i[t]], sc_set)
+            for t, sc_set in shared_by_t.items()
+        }
+        mrr_r = mrr_from_scores(score_fast(rem_reps), tpos)
 
         # Placebo trials
         p_trials = np.empty(N_PLACEBO_TRIALS, dtype=np.float64)
         for ti in range(N_PLACEBO_TRIALS):
-            docs_p = list(docs_o)
+            p_reps = {}
             for t, sc_set in shared_by_t.items():
                 drop = set(rng.choice(nonshared_by_t[t], size=len(sc_set), replace=False).tolist())
                 pos = cand_pos[u2i[t]]
-                docs_p[pos] = tok(build_full_text(profile_at(hist, t, cutoff_fy, core, exclude_cores=drop)))
-            p_trials[ti] = mrr_from_scores(bm25_scores(q_toks, docs_p), cidx, tgt)
+                p_reps[pos] = _mod_stats(t, pos, drop)
+            p_trials[ti] = mrr_from_scores(score_fast(p_reps), tpos)
 
         p_mean = float(p_trials.mean())
         p_sd = float(p_trials.std(ddof=1))
@@ -194,6 +257,14 @@ def main() -> None:
             "placebo_sd": p_sd,
             "placebo_se": p_se,
         })
+
+        elapsed = time.perf_counter() - t_loop
+        eta = (elapsed / len(records)) * max(0, 95 - len(records))
+        print(
+            f"  [{len(records):2d}/95] orig={mrr_o:.4f} rem={mrr_r:.4f} plac={p_mean:.4f} "
+            f"| elapsed={elapsed:.1f}s eta={eta:.1f}s",
+            flush=True,
+        )
 
     orig = np.array([r["original"] for r in records], dtype=float)
     removed = np.array([r["removed"] for r in records], dtype=float)
@@ -222,6 +293,7 @@ def main() -> None:
     print(f"  Mean placebo SD / MC SE:       {placebo_sd.mean():.5f} / {placebo_se.mean():.5f}")
     print(f"  Actual - Placebo contrast:     {diffs.mean():+.5f}")
     print(f"  95% anchor-clustered CI:       [{lo:+.5f}, {hi:+.5f}]")
+    print(f"  Total runtime:                 {time.perf_counter() - t_start:.1f}s")
 
 
 if __name__ == "__main__":
